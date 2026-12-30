@@ -530,7 +530,7 @@ body.printing .ct-page .ct-items tr:first-child td{-webkit-print-color-adjust:ex
           <span class="p-name">مدة أخرى بعدد أشهر تحدده</span>
           <div class="row" style="gap:10px">
             <label class="f" style="flex:1 1 120px">عدد الأشهر<input class="in" id="cm-months" type="number" min="1" max="120" value="18" dir="ltr"></label>
-            <label class="f" style="flex:1 1 120px">نسبة الزيادة %<input class="in" id="cm-rate" type="number" min="0" step="0.5" value="105" dir="ltr"></label>
+            <label class="f" style="flex:1 1 120px">نسبة الزيادة %<input class="in" id="cm-rate" type="number" min="0" step="0.5" value="60" dir="ltr"></label>
           </div>
           <span class="p-monthly" id="cm-monthly"></span>
           <span class="p-total" id="cm-total"></span>
@@ -710,7 +710,11 @@ body.printing .ct-page .ct-items tr:first-child td{-webkit-print-color-adjust:ex
 (() => {
   "use strict";
   // ---------- constants & helpers ----------
-  const RATE = {1: 60, 2: 105, 3: 100};            // cumulative markup % on cost
+  // نسب الزيادة على التكلفة عند التسجيل (من 30-12-2026)
+  // النسب السابقة للرجوع إليها: {1: 60, 2: 105, 3: 100} مع تقريب القسط لأعلى دائمًا
+  const RATE = {1: 50, 2: 60, 3: 70};              // cumulative markup % on cost
+  // القسط يُقرَّب لأقرب دينار: 20.5 تصبح 21، و20.1 تصبح 20
+  const roundInst = (rawFils, months) => Math.round(rawFils / months / 1000 + 1e-9) * 1000;
   const TIER = {1: "سنة", 2: "سنتين", 3: "3 سنوات"};
   const LOCAL_KEY = "aqsat-new-customers-v1";
   const $ = (s, r = document) => r.querySelector(s);
@@ -730,8 +734,8 @@ body.printing .ct-page .ct-items tr:first-child td{-webkit-print-color-adjust:ex
   function plan(costFils, years) {
     const months = years * 12;
     const rawFils = Math.round(costFils * (100 + RATE[years]) / 100);
-    // installment rounds UP to a whole dinar; the contract total follows it
-    const monthlyFils = Math.ceil(rawFils / months / 1000 - 1e-9) * 1000;
+    // installment rounds to the nearest whole dinar; the contract total follows it
+    const monthlyFils = roundInst(rawFils, months);
     const totalFils = monthlyFils * months;
     return {months, rawFils, totalFils, monthlyFils, lastFils: monthlyFils, markupFils: totalFils - costFils};
   }
@@ -1116,10 +1120,10 @@ body.printing .ct-page .ct-items tr:first-child td{-webkit-print-color-adjust:ex
   }
   const monthsTxt = n => n === 1 ? "شهر واحد" : n === 2 ? "شهران" : n <= 10 ? `${n} أشهر` : `${n} شهرًا`;
   const tierOf = m => m <= 12 ? 1 : m <= 24 ? 2 : 3;
-  // custom term: markup defaults to the bracket the months fall in (up to 12: 60%, up to 24: 105%, more: 100%)
+  // custom term: markup defaults to the bracket the months fall in (up to 12: 50%, up to 24: 60%, more: 70%)
   function customPlan(cost, months, rate) {
     const rawFils = Math.round(cost * (100 + rate) / 100);
-    const monthlyFils = Math.ceil(rawFils / months / 1000 - 1e-9) * 1000;
+    const monthlyFils = roundInst(rawFils, months);
     return {months, rawFils, totalFils: monthlyFils * months, monthlyFils, lastFils: monthlyFils, markupFils: monthlyFils * months - cost};
   }
   const readCustom = () => ({months: Math.max(1, parseInt($("#cm-months").value) || 0), rate: parseFloat($("#cm-rate").value) || 0});
